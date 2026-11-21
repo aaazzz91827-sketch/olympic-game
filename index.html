@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>بازی اولمویی</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Tahoma;background:#06152e;color:white;overflow:hidden}
+#game{width:100%;height:100dvh;position:relative;overflow:hidden;background:linear-gradient(#061b42,#087b91);touch-action:manipulation}
+#score{position:absolute;top:35px;width:100%;text-align:center;font-size:45px;font-weight:bold;z-index:5}
+#player{position:absolute;left:22%;top:40%;font-size:55px;z-index:4;width:65px;height:65px;text-align:center}
+.ground{position:absolute;bottom:0;height:100px;width:100%;background:linear-gradient(#19b65d,#07532d);border-top:5px solid #68ff9b}
+.obstacle{position:absolute;width:65px;background:linear-gradient(90deg,#087a46,#25e68a,#087a46);border:3px solid #a4ffc7;border-radius:10px;box-shadow:0 0 12px #00ff88}
+.panel{position:absolute;inset:0;z-index:10;background:#010f23ed;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:20px}
+.hidden{display:none!important}
+h1{font-size:38px;color:#45ffac;margin-bottom:25px;text-shadow:0 0 20px #00ff88}
+.logo{font-size:85px;margin-bottom:20px}
+p{color:#baffdf;line-height:2.5;font-size:18px}
+button{margin-top:30px;padding:18px 55px;border:none;border-radius:40px;background:linear-gradient(90deg,#00d77c,#00aaff);color:white;font-size:22px;font-weight:bold;font-family:Tahoma}
+</style>
+</head>
+
+<body>
+<div id="game">
+
+<div id="score">0</div>
+<div id="player">⚽</div>
+<div class="ground"></div>
+
+<div id="startPanel" class="panel">
+<h1>🏅 بازی اولمویی</h1>
+<div class="logo">🏆⚽</div>
+<p>به بازی اولمویی خوش آمدی!<br>از موانع عبور کن و رکورد بزن!</p>
+<button id="startBtn">شروع بازی</button>
+</div>
+
+<div id="endPanel" class="panel hidden">
+<h1>پایان بازی!</h1>
+<div class="logo">🏆</div>
+<p id="result"></p>
+<button id="restartBtn">بازی دوباره</button>
+</div>
+
+</div>
+
+<script>
+const game=document.getElementById("game");
+const player=document.getElementById("player");
+const scoreText=document.getElementById("score");
+const startPanel=document.getElementById("startPanel");
+const endPanel=document.getElementById("endPanel");
+
+let playing=false,y=0,speedY=0,score=0,obstacles=[],frame=0,animation=null;
+let best=Number(localStorage.getItem("olympicBest"))||0;
+
+function startGame(){
+if(playing)return;
+cancelAnimationFrame(animation);
+obstacles.forEach(o=>{o.top.remove();o.bottom.remove()});
+obstacles=[];
+score=0;frame=0;speedY=0;
+y=game.clientHeight*.4;
+player.style.top=y+"px";
+scoreText.textContent="0";
+startPanel.classList.add("hidden");
+endPanel.classList.add("hidden");
+playing=true;
+loop();
+}
+
+function jump(){if(playing)speedY=-7.5}
+
+game.addEventListener("pointerdown",e=>{
+if(playing&&!e.target.closest("button"))jump();
+});
+
+document.getElementById("startBtn").addEventListener("click",startGame);
+document.getElementById("restartBtn").addEventListener("click",startGame);
+
+function createObstacle(){
+const gap=190;
+const height=game.clientHeight;
+const topHeight=70+Math.random()*(height-gap-220);
+const top=document.createElement("div");
+top.className="obstacle";
+top.style.left=game.clientWidth+"px";
+top.style.top="0";
+top.style.height=topHeight+"px";
+
+const bottom=document.createElement("div");
+bottom.className="obstacle";
+bottom.style.left=game.clientWidth+"px";
+bottom.style.top=(topHeight+gap)+"px";
+bottom.style.height=(height-topHeight-gap-100)+"px";
+
+game.appendChild(top);
+game.appendChild(bottom);
+obstacles.push({x:game.clientWidth,top,bottom,passed:false});
+}
+
+function gameOver(){
+playing=false;
+cancelAnimationFrame(animation);
+if(score>best){
+best=score;
+localStorage.setItem("olympicBest",best);
+}
+document.getElementById("result").innerHTML="امتیاز: "+score+"<br>رکورد: "+best;
+endPanel.classList.remove("hidden");
+}
+
+function loop(){
+if(!playing)return;
+frame++;
+speedY+=.42;
+y+=speedY;
+player.style.top=y+"px";
+player.style.transform="rotate("+speedY*3+"deg)";
+
+if(frame%100===0)createObstacle();
+
+const p=player.getBoundingClientRect();
+
+for(const o of obstacles){
+o.x-=3.2;
+o.top.style.left=o.x+"px";
+o.bottom.style.left=o.x+"px";
+
+const t=o.top.getBoundingClientRect();
+const b=o.bottom.getBoundingClientRect();
+
+if(p.right>t.left&&p.left<t.right&&p.top<t.bottom){gameOver();return}
+if(p.right>b.left&&p.left<b.right&&p.bottom>b.top){gameOver();return}
+
+if(!o.passed&&o.x+65<p.left){
+o.passed=true;
+score++;
+scoreText.textContent=score;
+}
+
+if(o.x< -80){
+o.top.remove();
+o.bottom.remove();
+o.remove=true;
+}
+}
+
+obstacles=obstacles.filter(o=>!o.remove);
+
+if(y<0||y+player.offsetHeight>game.clientHeight-100){
+gameOver();
+return;
+}
+
+animation=requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
