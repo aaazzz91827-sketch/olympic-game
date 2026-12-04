@@ -213,7 +213,7 @@ function startGame(){
 let oldName = localStorage.getItem("playerName");
 if (oldName) document.getElementById("playerName").value = oldName;
  if(playing)return
-let playerName = document.getElementById("playerName").value.trim();
+let playerName = document.getElementById("playerName").value.trim() || window.Telegram?.WebApp?.initDataUnsafe?.user?.first_name || "بازیکن";
 if (!playerName) {
   playerName = document.getElementById("playerName").value.trim();
 
