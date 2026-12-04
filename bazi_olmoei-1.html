@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>بازی اولمویی</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(160deg,#071b35,#123f35);color:white;text-align:center;font-family:tahoma,Arial}
+h1{color:#ffe45c;margin:22px 8px 8px}
+p{margin:8px}
+.wrap{max-width:440px;margin:auto;padding:12px}
+button{border:0;border-radius:12px;padding:13px 24px;font-size:17px;font-weight:bold;background:#ffe45c;color:#173327}
+canvas{display:block;width:100%;height:auto;margin:14px auto;background:#8bd66a;border:4px solid #e7d68a;border-radius:14px;touch-action:manipulation}
+#score{font-size:22px;color:#ffe45c;margin:10px}
+#message{min-height:28px;margin:10px}
+</style>
+</head>
+<body>
+<h1>⚽ بازی اولمویی</h1>
+<p>از بین موانع رد شو!</p>
+<div class="wrap">
+  <button id="start">شروع بازی 🎮</button>
+  <div id="score">امتیاز: 0</div>
+  <canvas id="game" width="400" height="500"></canvas>
+  <div id="message">برای شروع دکمه را بزن؛ برای پرش صفحه را لمس کن.</div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const startBtn = document.getElementById('start');
+  const scoreEl = document.getElementById('score');
+  const message = document.getElementById('message');
+  let ball, pipes, score, running, raf, lastTime, spawnTimer;
+
+  function reset() {
+    ball = {x:92, y:235, vy:0, r:15};
+    pipes = [];
+    score = 0;
+    spawnTimer = 0;
+    lastTime = 0;
+    running = true;
+    scoreEl.textContent = 'امتیاز: 0';
+    message.textContent = 'بازی شروع شد! برای پرش لمس کن.';
+    startBtn.textContent = 'شروع دوباره 🔄';
+    cancelAnimationFrame(raf);
+    draw();
+    raf = requestAnimationFrame(loop);
+  }
+
+  function jump() {
+    if (running) ball.vy = -330;
+  }
+
+  function draw() {
+    ctx.clearRect(0,0,400,500);
+    ctx.fillStyle = '#8bd66a';
+    ctx.fillRect(0,0,400,500);
+    ctx.strokeStyle = 'rgba(255,255,255,.25)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(200,0); ctx.lineTo(200,500); ctx.stroke();
+
+    ctx.fillStyle = '#176b35';
+    for (const p of pipes) {
+      ctx.fillRect(p.x,0,58,p.gapY);
+      ctx.fillRect(p.x,p.gapY+145,58,500-(p.gapY+145));
+      ctx.fillStyle = '#ffe45c';
+      ctx.fillRect(p.x-4,p.gapY-12,66,12);
+      ctx.fillRect(p.x-4,p.gapY+145,66,12);
+      ctx.fillStyle = '#176b35';
+    }
+
+    ctx.font = '34px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('⚽',ball.x,ball.y);
+  }
+
+  function finish() {
+    if (!running) return;
+    running = false;
+    cancelAnimationFrame(raf);
+    message.textContent = 'بازی تمام شد! امتیاز تو: ' + score;
+    startBtn.textContent = 'دوباره بازی کن 🔄';
+    draw();
+  }
+
+  function loop(now) {
+    if (!running) return;
+    const dt = Math.min((now-lastTime)/1000 || 0, 0.035);
+    lastTime = now;
+
+    ball.vy += 900*dt;
+    ball.y += ball.vy*dt;
+
+    spawnTimer += dt;
+    if (spawnTimer > 1.55) {
+      spawnTimer = 0;
+      pipes.push({x:410,gapY:85+Math.random()*230,passed:false});
+    }
+
+    for (const p of pipes) {
+      p.x -= 175*dt;
+      if (!p.passed && p.x+58 < ball.x) {
+        p.passed = true;
+        score++;
+        scoreEl.textContent = 'امتیاز: ' + score;
+      }
+      const hitX = ball.x+ball.r > p.x && ball.x-ball.r < p.x+58;
+      const hitY = ball.y-ball.r < p.gapY || ball.y+ball.r > p.gapY+145;
+      if (hitX && hitY) { finish(); return; }
+    }
+    pipes = pipes.filter(p=>p.x>-70);
+
+    if (ball.y-ball.r<0 || ball.y+ball.r>500) { finish(); return; }
+    draw();
+    raf = requestAnimationFrame(loop);
+  }
+
+  startBtn.addEventListener('click',reset);
+  canvas.addEventListener('pointerdown',jump);
+  document.addEventListener('keydown',e=>{
+    if (e.code==='Space') { e.preventDefault(); jump(); }
+  });
+  draw();
+})();
+</script>
+</body>
+</html>
