@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>بازی اولمویی</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:tahoma,Arial;
+ background:linear-gradient(160deg,#071b35,#123f35);
+ color:white;
+ text-align:center;
+}
+header{padding:18px 10px}
+h1{margin:5px;color:#ffe45c;font-size:27px}
+.subtitle{color:#c8e8d4;font-size:13px}
+.container{max-width:480px;margin:auto;padding:12px}
+.card{
+ background:#102c35;
+ border:1px solid #326c55;
+ border-radius:18px;
+ padding:15px;
+ margin-bottom:15px;
+}
+button{
+ border:0;border-radius:12px;
+ padding:13px 25px;
+ font-size:17px;font-weight:bold;
+ background:#ffe45c;color:#173327;
+ cursor:pointer;
+}
+input{
+ width:80%;padding:12px;
+ border-radius:10px;border:0;
+ text-align:center;font-size:16px;
+ margin:8px;
+}
+#game{
+ display:block;width:100%;
+ height:400px;background:#70bd57;
+ border:4px solid #e7d68a;
+ border-radius:15px;
+ touch-action:manipulation;
+}
+#score{font-size:23px;color:#ffe45c;margin:10px}
+#message{margin:12px;min-height:25px}
+table{width:100%;border-collapse:collapse}
+td,th{padding:10px;border-bottom:1px solid #31554a}
+th{color:#ffe45c}
+.prize{
+ color:#ffe45c;
+ background:#263b2c;
+ padding:12px;
+ border-radius:12px;
+ line-height:2;
+ font-size:14px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>⚽ بازی اولمویی</h1>
+<div class="subtitle">بازی کن، امتیاز بگیر و قهرمان شو!</div>
+</header>
+
+<div class="container">
+
+<div class="card">
+<input id="playerName" placeholder="اسم خودت را وارد کن">
+<br>
+<button onclick="alert('دکمه کار می‌کند')">شروع بازی 🎮</button>
+<div id="score">امتیاز: 0</div>
+<canvas id="game" width="400" height="400"></canvas>
+<div id="message">برای پرش روی صفحه بزن!</div>
+</div>
+
+<div class="card">
+<h2>🏆 لیدربورد</h2>
+<div class="prize">
+🎁 هر هفته به نفر اول لیدربورد گیفت تدی داده می‌شود!
+</div>
+<br>
+<table>
+<thead>
+<tr>
+<th>رتبه</th>
+<th>بازیکن</th>
+<th>امتیاز</th>
+</tr>
+</thead>
+<tbody id="leaderboard"></tbody>
+</table>
+</div>
+
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+
+function showBoard(){
+ const board=getBoard().sort((a,b)=>b.score-a.score);
+ const tbody=document.getElementById("leaderboard");
+ tbody.innerHTML="";
+
+ if(board.length===0){
+  tbody.innerHTML="<tr><td colspan='3'>هنوز امتیازی ثبت نشده!</td></tr>";
+  return;
+ }
+
+ board.slice(0,10).forEach((p,i)=>{
+  tbody.innerHTML+=`
+  <tr>
+   <td>${i===0?"🥇":i===1?"🥈":i===2?"🥉":i+1}</td>
+   <td>${escapeHTML(p.name)}</td>
+   <td>${p.score}</td>
+  </tr>`;
+ });
+}
+
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",
+ '"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function saveScore(){
+ if(saved || score===0)return;
+ saved=true;
+
+ let name=document.getElementById("playerName").value.trim();
+ if(!name)name="بازیکن";
+
+ let board=getBoard();
+ board.push({name:name,score:score});
+ board.sort((a,b)=>b.score-a.score);
+ board=board.slice(0,50);
+
+ localStorage.setItem("olympicBoard-"+weekKey(),JSON.stringify(board));
+ showBoard();
+}
+
+function drawBall(){
+ ctx.font="35px Arial";
+ ctx.fillText("⚽",ball.x,ball.y);
+}
+
+function drawObstacles(){
+ obstacles.forEach(o=>{
+  ctx.fillStyle="#176b35";
+  ctx.fillRect(o.x,0,55,o.top);
+  ctx.fillRect(o.x,o.top+125,55,400);
+  ctx.fillStyle="#ffe45c";
+  ctx.fillRect(o.x-5,o.top-12,65,12);
+  ctx.fillRect(o.x-5,o.top+125,65,12);
+ });
+}
+
+function draw(){
+ ctx.clearRect(0,0,400,400);
+
+ ctx.fillStyle="#8bd66a";
+ ctx.fillRect(0,0,400,400);
+
+ ctx.strokeStyle="rgba(255,255,255,.25)";
+ ctx.lineWidth=2;
+ ctx.beginPath();
+ ctx.moveTo(200,0);
+ ctx.lineTo(200,400);
+ ctx.stroke();
+
+ drawObstacles();
+ drawBall();
+}
+
+function startGame(){
+ if(playing)return;
+
+ ball={x:80,y:190,velocity:0};
+ obstacles=[];
+ score=0;
+ saved=false;
+ playing=true;
+
+ document.getElementById("score").innerText="امتیاز: 0";
+ document.getElementById("message").innerText="بازی شروع شد!";
+
+ clearInterval(timer);
+ timer=setInterval(update,25);
+ draw();
+}
+window.startGame = startGame;
+function jump(){
+ if(!playing)return;
+ ball.velocity=-6;
+}
+
+function update(){
+ ball.velocity+=0.35;
+ ball.y+=ball.velocity;
+
+ if(obstacles.length===0 || obstacles[obstacles.length-1].x<210){
+  let top=70+Math.random()*170;
+  obstacles.push({x:400,top:top,passed:false});
+ }
+
+ obstacles.forEach(o=>{
+  o.x-=3;
+
+  if(!o.passed && o.x+55<ball.x){
+   score++;
+   o.passed=true;
+   document.getElementById("score").innerText="امتیاز: "+score;
+  }
+
+  if(ball.x+20>o.x && ball.x-15<o.x+55){
+   if(ball.y-25<o.top || ball.y>o.top+125){
+    endGame();
+   }
+  }
+ });
+
+ obstacles=obstacles.filter(o=>o.x>-70);
+
+ if(ball.y>390 || ball.y<0){
+  endGame();
+ }
+
+ draw();
+}
+
+function endGame(){
+ if(!playing)return;
+
+ playing=false;
+ clearInterval(timer);
+ saveScore();
+
+ document.getElementById("message").innerHTML=
+ "بازی تمام شد! امتیاز تو: "+score+
+ "<br><br><button onclick='startGame()'>دوباره بازی کن 🔄</button>";
+}
+
+canvas.addEventListener("pointerdown",jump);
+
+document.addEventListener("keydown",e=>{
+ if(e.code==="Space"){
+  e.preventDefault();
+  jump();
+ }
+});
+
+showBoard();
+draw();
+</script>
+
+</body>
+</html>
